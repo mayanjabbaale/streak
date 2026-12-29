@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Streak tracker</title>
+<meta name="claude:search" content="A private streak counter. Set a start date, see days clean and your best streak, and restart after a slip. Shows progress toward milestones.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#eef3f1;--ink:#14302b;--mute:#52706a;--line:#c4d6d0;--go:#0f766e;--on:#fff}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10211e;--ink:#e3f0ec;--mute:#93b0a9;--line:#2b4741;--go:#5eead4;--on:#08211d}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10211e;--ink:#e3f0ec;--mute:#93b0a9;--line:#2b4741;--go:#5eead4;--on:#08211d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:24rem;margin:auto;padding:3rem 1.5rem;text-align:center}
+h1{font-size:1rem;color:var(--mute);margin:0}
+#days{font:700 8rem/1.1 Georgia,serif;font-variant-numeric:tabular-nums}
+progress{width:100%;height:.6rem;accent-color:var(--go);margin-top:1.5rem}
+p{color:var(--mute);margin:.5rem 0}
+label{display:block;margin:2rem 0 1rem}
+input,button{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:.5rem;padding:.6rem 1rem}
+button{cursor:pointer;width:100%}
+#yes{background:var(--go);color:var(--on);border:0;margin-bottom:.5rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Current streak</h1>
+<div id="days">0</div>
+<div id="unit">days</div>
+<progress id="bar" max="7" value="0" aria-label="Progress to next milestone"></progress>
+<p id="next"></p>
+<p id="best"></p>
+<button id="plus" style="background:var(--go);color:var(--on);font-size:1.5rem;margin-top:1rem"></button>
+<label>Start date <input type="date" id="start"></label>
+<button id="reset">Restart streak</button>
+<div id="confirm" hidden>
+<p>Restart from today? Your best streak is kept. A slip doesn’t erase your progress.</p>
+<button id="yes">Restart from today</button>
+<button id="no">Keep my streak</button>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const since=d=>Math.max(0,Math.round((Date.parse(today())-Date.parse(d))/864e5));
+const shift=(d,k)=>new Date(Date.parse(d)+k*864e5).toISOString().slice(0,10);
+let s={start:today(),best:0,n:0,last:shift(today(),-1)};
+try{s=JSON.parse(localStorage.getItem('streak'))||s}catch(e){}
+if(s.n===undefined){s.n=since(s.start);s.last=today()}
+const count=()=>s.n;
+function save(){try{localStorage.setItem('streak',JSON.stringify(s))}catch(e){}}
+function render(){
+  const n=count(),goal=[7,14,30,60,90,180,365].find(g=>g>n)||(Math.floor(n/365)+1)*365;
+  $('days').textContent=n;
+  $('plus').disabled=s.last>=today();
+  $('plus').textContent=$('plus').disabled?'Done for today ✓':'+1 day';
+  $('unit').textContent=n===1?'day':'days';
+  $('bar').max=goal;$('bar').value=n;
+  $('next').textContent=`${goal-n} to go until day ${goal}`;
+  $('best').textContent=`Best streak: ${Math.max(s.best,n)}`;
+  $('start').value=s.start;$('start').max=today();
+}
+const ask=v=>{$('confirm').hidden=!v;$('reset').hidden=v};
+$('start').onchange=e=>{const v=e.target.value;if(v&&v<=today()){s.start=v;s.n=since(v);s.last=today();save()}render()};
+$('plus').onclick=()=>{if(s.last<today()){s.n++;s.last=shift(s.last,1);save();render()}};
+$('reset').onclick=()=>ask(true);
+$('no').onclick=()=>ask(false);
+$('yes').onclick=()=>{s={start:today(),best:Math.max(s.best,s.n),n:0,last:today()};save();render();ask(false)};
+document.onvisibilitychange=render;
+save();render();
+</script>
+</body>
+</html>
